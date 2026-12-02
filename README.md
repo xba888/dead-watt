@@ -1,6 +1,6 @@
 # Dead Watt
 
-A pixel-art, top-down zombie defense game. Keep the generator running.
+A pixel-art, top-down zombie survival game. Every game builds a new random city around your base. Explore and rescue survivors by day, hold the generator by night.
 
 ## Install on iPhone or iPad
 1. Open the game's address in **Safari** (it has to be Safari on iOS).
@@ -14,7 +14,8 @@ Open the address in Chrome, open the menu, and choose **Add to Home screen** or 
 ## Controls
 - **Touch:** left thumb moves, right thumb aims and fires. Swap, Reload and Sprint buttons sit on the right.
 - **Keyboard + mouse:** WASD to move, mouse to aim, click to fire, Shift to sprint, R to reload, 1-4 to switch weapons.
-- **Build phase:** pick Wall, Turret, Spikes or Mine, then tap or click the map.
+- **Building:** tap BUILD (or press B) during the day, pick Wall, Turret, Spikes or Mine, then place it inside the yellow zone around home.
+- **Squad:** tap FOLLOW / GUARD next to each survivor in the HUD (or press G for the whole squad).
 
 ## Files
 - `index.html` – the whole game
