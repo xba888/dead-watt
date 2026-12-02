@@ -638,7 +638,7 @@ function newGame(){
   const htype=pick(Object.keys(HOMES));
   S={state:'play',phase:'day',day:1,dayT:200,dayLen:200,scrap:100,queue:[],spawnT:0,spawnInt:1.2,shake:0,time:0,kills:0,bossKills:0,rescued:0,lost:0,nights:0,
      paused:false,over:false,buildOpen:false,freeMines:0,htype,wanderT:1,duskWarned:false,genBonus:0,miniT:0,plyFT:0,fieldDirty:true,searching:null};
-  zombies=[];bullets=[];ebullets=[];parts=[];rings=[];scraps=[];items=[];structs=[];traps=[];npcs=[];
+  zombies=[];bullets=[];ebullets=[];parts=[];rings=[];scraps=[];items=[];structs=[];traps=[];npcs=[];npcId=0;
   genCity(htype);
   grid=new Array(N).fill(null);tgrid=new Array(N).fill(null);
   makeBG();makeMini();
@@ -657,7 +657,7 @@ function newGame(){
   genF=new Float32Array(N);plyF=new Float32Array(N);computeGenField();computePlyField();
   for(let i=0;i<5;i++)spawnRescue(i===0?220:300);
   for(let i=0;i<10;i++)spawnZombie(wanderType(),{far:true,mode:'wander'});
-  tool=null;hover=null;squadDirty=rosterDirty=true;fcache.clear();npcId=0;rosterOpen=false;$('rosterPanel').classList.add('hidden');
+  tool=null;hover=null;squadDirty=rosterDirty=true;fcache.clear();rosterOpen=false;$('rosterPanel').classList.add('hidden');
   ['menu','overOv','pauseOv','upgPanel'].forEach(id=>$(id).classList.add('hidden'));upgOpen=false;
   $('hud').classList.remove('hidden');
   setHudPhase();
@@ -1257,8 +1257,8 @@ btn('btnSwap',()=>swapWeapon());btn('btnReload',startReload);
 ['btnSwap','btnReload','btnSprint'].forEach(id=>$(id).addEventListener('pointerdown',e=>e.stopPropagation()));
 $('btnSprint').addEventListener('pointerdown',e=>{sprintHeld=true;e.preventDefault();});
 ['pointerup','pointercancel'].forEach(ev=>$('btnSprint').addEventListener(ev,()=>{sprintHeld=false;}));
-$('squad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();b.blur();ensureAudio();if(b.id==='btnRoster'){toggleRoster(true);return;}const n=npcs.find(o=>o.id===+b.dataset.id);if(n&&!n.downed)setNPCMode(n,b.dataset.m||'guard');});
-$('rosterList').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b||b.disabled)return;b.blur();const n=npcs.find(o=>o.id===+b.dataset.id);if(n){setNPCMode(n,b.dataset.m);renderRoster();}});
+$('squad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();b.blur();ensureAudio();if(b.id==='btnRoster'){toggleRoster(true);return;}const n=roster().find(o=>o.id===+b.dataset.id);if(n&&!n.downed)setNPCMode(n,b.dataset.m||'guard');});
+$('rosterList').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b||b.disabled)return;b.blur();const n=roster().find(o=>o.id===+b.dataset.id);if(n){setNPCMode(n,b.dataset.m);renderRoster();}});
 btn('rosterClose',()=>toggleRoster(false));
 function toggleMute(){muted=!muted;$('btnMute').textContent=muted?'OFF':'SND';}
 function togglePause(){if(!S||S.state!=='play')return;S.paused=!S.paused;$('pauseOv').classList.toggle('hidden',!S.paused);mouse.down=false;sprintHeld=false;stickEnd(sticks.L);stickEnd(sticks.R);}
