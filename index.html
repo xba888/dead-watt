@@ -1058,7 +1058,7 @@ function updateNPCs(dt){
       if(n.cd<=0){n.cd=n.spec.int*rand(.9,1.15)*(m==='patrol'?0.85:1);const a=n.aim+rand(-.06,.06),sp=260;
         bullets.push({x:n.x+Math.cos(a)*6,y:n.y-4+Math.sin(a)*6,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:n.spec.dmg*(1+0.3*up.squad),life:.6+(m==='patrol'?.1:0),c:n.spec.bul,pierce:0});n.flash=.05;sfx('npc');}}
     const post=n.post||{x:gen.x,y:gen.y+22};
-    const goPost=()=>{if(!(n.tz&&atBase(n)))npcMoveTo(n,post.x,post.y,4,dt,1);else n.moving=false;};
+    const goPost=()=>{npcMoveTo(n,post.x,post.y,4,dt,n.tz&&atBase(n)?0.75:1);};
     if(m==='follow'){
       if(!player.alive){goPost();}
       else{const fl=ros.filter(o=>o.mode==='follow'),k=fl.indexOf(n),a=player.aim+Math.PI+(k-1.5)*0.7,tx=player.x+Math.cos(a)*18,ty=player.y+Math.sin(a)*18,dd=Math.hypot(tx-n.x,ty-n.y);
@@ -1066,9 +1066,8 @@ function updateNPCs(dt){
         if(dd>520||n.stuck>3){const b=rand(Math.PI*2),px=player.x+Math.cos(b)*14,py=player.y+Math.sin(b)*14;if(!blockP(px,py,4)){n.x=px;n.y=py;n.stuck=0;}}}
     }
     else if(m==='patrol'){
-      if(n.tz&&atBase(n))n.moving=false;
-      else if(!home.patrol.length)goPost();
-      else{const p=home.patrol[n.wp%home.patrol.length];if(npcMoveTo(n,p.x,p.y,8,dt,0.85))n.wp=(n.wp+1)%home.patrol.length;}
+      if(!home.patrol.length)goPost();
+      else{const p=home.patrol[n.wp%home.patrol.length];if(npcMoveTo(n,p.x,p.y,8,dt,n.tz?0.6:0.85))n.wp=(n.wp+1)%home.patrol.length;}
     }
     else if(m==='repair'){
       let tgt=null,worst=0.999;
