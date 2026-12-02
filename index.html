@@ -42,7 +42,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
 .sqr .nm{width:42px;font-size:.85em}
 .sqr .bar{min-width:60px;height:8px}
 .sqr .bar i{background:var(--green)}
-.sqr button{padding:3px 5px;font-size:.75em;min-width:58px}
+.sqr button{padding:3px 4px;font-size:.72em;min-width:44px}
 .sqr.down .nm{animation:blink .5s steps(2) infinite}
 .rbtn{margin-top:6px;width:100%;padding:5px 6px;font-size:.8em}
 .rrow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(0,0,0,.25);border:2px solid #000;padding:7px 9px;margin:6px 0;flex-wrap:wrap}
@@ -170,7 +170,7 @@ button.sq{padding:6px 8px;min-width:34px}
   <h2>SURVIVORS</h2>
   <div class="stat"><span>At base + with you</span><b id="rCount">0/20</b></div>
   <div class="stat"><span>Following you</span><b id="rFollow">0/4</b></div>
-  <p style="font-size:.85em">Special roles (PATROL, HEAL, REPAIR, SCOUT) unlock once a survivor is inside the yellow base zone. Scouts stay within a block or two of home and come back at dusk. The game is paused while this screen is open.</p>
+  <p style="font-size:.85em">Special roles (PATROL, HEAL, REPAIR, SCOUT) only happen at base: pick one anywhere and the survivor walks home and starts the job when they arrive. Scouts stay within a block or two of home and come back at dusk. The game is paused while this screen is open.</p>
   <div id="rosterList"></div>
   <div class="center"><button id="rosterClose" class="go bigbtn">DONE</button></div>
 </div></div>
@@ -204,7 +204,7 @@ button.sq{padding:6px 8px;min-width:34px}
     <span><b>Gunner</b> steady shooter</span><span><b>Medic</b> heals you and the squad</span>
     <span><b>Mechanic</b> repairs walls and the generator</span><span><b>Scout</b> fast, finds loot faster</span>
   </div>
-  <p>Stand next to crates, fridges, lockers, shelves and cars to search them. Up to 20 survivors can live at your base and 4 can follow you. Once home, gunners can PATROL, medics HEAL, mechanics REPAIR and scouts SCOUT nearby. Downed survivors have 15 seconds before they're gone for good.</p>
+  <p>Stand next to crates, fridges, lockers, shelves and cars to search them. Up to 20 survivors can live at your base and 4 can follow you. At base, gunners PATROL, medics HEAL, mechanics REPAIR and scouts SCOUT nearby. Downed survivors have 15 seconds before they're gone for good.</p>
   <p id="rotateHint" class="hidden" style="color:var(--accent)">Turn your phone sideways for a wider view.</p>
   <p id="bestTxt"></p>
   <button id="btnPlay" class="go bigbtn">START</button>
@@ -976,9 +976,9 @@ function setNPCMode(n,mode,quiet){
   if(n.mode===mode)return true;
   if(n.downed){if(!quiet)toast(n.spec.name+' is down','#e0483e');return false;}
   if(mode==='follow'&&followers().length>=MAXFOLLOW){if(!quiet){toast('Only 4 survivors can follow you at once','#f2c230');sfx('err');}return false;}
-  if(mode===SPECIAL[n.cls].id&&!atBase(n)){if(!quiet){toast('Bring the '+n.spec.name.toLowerCase()+' inside the base zone first','#f2c230');sfx('err');}return false;}
-  n.mode=mode;n.sT=null;n.retreat=false;n.wp=nearestWp(n);squadDirty=rosterDirty=true;
-  if(!quiet)toast(n.spec.name+': '+MODE_TXT[mode].toUpperCase(),MODE_COL[mode]);
+  const away=!atBase(n);
+  n.mode=mode;n.sT=null;n.retreat=false;n.wp=nearestWp(n);n.homeFirst=away&&mode!=='follow';squadDirty=rosterDirty=true;
+  if(!quiet)toast(n.spec.name+': '+(away&&mode!=='follow'?'HEADING HOME TO '+(mode==='guard'?'GUARD':SPECIAL[n.cls].label):MODE_TXT[mode].toUpperCase()),MODE_COL[mode]);
   return true;
 }
 function npcMoveTo(n,tx,ty,thr,dt,mul,F){
@@ -1059,6 +1059,7 @@ function updateNPCs(dt){
         bullets.push({x:n.x+Math.cos(a)*6,y:n.y-4+Math.sin(a)*6,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:n.spec.dmg*(1+0.3*up.squad),life:.6+(m==='patrol'?.1:0),c:n.spec.bul,pierce:0});n.flash=.05;sfx('npc');}}
     const post=n.post||{x:gen.x,y:gen.y+22};
     const goPost=()=>{npcMoveTo(n,post.x,post.y,4,dt,n.tz&&atBase(n)?0.75:1);};
+    if(n.homeFirst&&m!=='follow'){if(atBase(n)&&Math.hypot(post.x-n.x,post.y-n.y)<60)n.homeFirst=false;else{goPost();n.face=Math.cos(n.aim)<0?-1:1;continue;}}
     if(m==='follow'){
       if(!player.alive){goPost();}
       else{const fl=ros.filter(o=>o.mode==='follow'),k=fl.indexOf(n),a=player.aim+Math.PI+(k-1.5)*0.7,tx=player.x+Math.cos(a)*18,ty=player.y+Math.sin(a)*18,dd=Math.hypot(tx-n.x,ty-n.y);
@@ -1235,10 +1236,10 @@ function renderRoster(){
   ros.sort((a,b)=>(order[a.mode]-order[b.mode])||a.cls.localeCompare(b.cls));
   $('rosterList').innerHTML=ros.map(n=>{
     const sp=SPECIAL[n.cls],base=atBase(n),hpF=n.downed?0:n.hp/n.maxHp;
-    const where=n.downed?'DOWN · '+Math.ceil(n.downT)+'s to revive':(MODE_TXT[n.mode]+(n.mode!=='follow'&&!base?' · on the way':''));
+    const where=n.downed?'DOWN · '+Math.ceil(n.downT)+'s to revive':(n.homeFirst&&n.mode!=='follow'?'Heading home to '+(n.mode==='guard'?'guard':sp.label.toLowerCase()):MODE_TXT[n.mode]);
     const fb=`<button data-id="${n.id}" data-m="follow" class="${n.mode==='follow'?'sel':''}" ${n.downed||(n.mode!=='follow'&&nf>=MAXFOLLOW)?'disabled':''}>FOLLOW</button>`;
     const gb=`<button data-id="${n.id}" data-m="guard" class="${n.mode==='guard'?'sel':''}" ${n.downed?'disabled':''}>GUARD</button>`;
-    const xb=`<button data-id="${n.id}" data-m="${sp.id}" class="${n.mode===sp.id?'sel':''}" ${n.downed||(!base&&n.mode!==sp.id)?'disabled':''} title="${sp.desc}">${sp.label}</button>`;
+    const xb=`<button data-id="${n.id}" data-m="${sp.id}" class="${n.mode===sp.id?'sel':''}" ${n.downed?'disabled':''} title="${sp.desc}">${sp.label}</button>`;
     return `<div class="rrow"><div class="rinfo"><b style="color:${n.spec.col}">${n.spec.name}</b><span class="rwhere" style="color:${n.downed?'#e0483e':MODE_COL[n.mode]}">${where}</span><div class="bar"><i style="width:${(hpF*100).toFixed(0)}%"></i></div></div><div class="rbtns">${fb}${gb}${xb}</div></div>`;
   }).join('');
 }
@@ -1256,7 +1257,7 @@ btn('btnSwap',()=>swapWeapon());btn('btnReload',startReload);
 ['btnSwap','btnReload','btnSprint'].forEach(id=>$(id).addEventListener('pointerdown',e=>e.stopPropagation()));
 $('btnSprint').addEventListener('pointerdown',e=>{sprintHeld=true;e.preventDefault();});
 ['pointerup','pointercancel'].forEach(ev=>$('btnSprint').addEventListener(ev,()=>{sprintHeld=false;}));
-$('squad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();b.blur();ensureAudio();if(b.id==='btnRoster'){toggleRoster(true);return;}const n=npcs.find(o=>o.id===+b.dataset.id);if(n&&!n.downed)setNPCMode(n,'guard');});
+$('squad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();b.blur();ensureAudio();if(b.id==='btnRoster'){toggleRoster(true);return;}const n=npcs.find(o=>o.id===+b.dataset.id);if(n&&!n.downed)setNPCMode(n,b.dataset.m||'guard');});
 $('rosterList').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b||b.disabled)return;b.blur();const n=npcs.find(o=>o.id===+b.dataset.id);if(n){setNPCMode(n,b.dataset.m);renderRoster();}});
 btn('rosterClose',()=>toggleRoster(false));
 function toggleMute(){muted=!muted;$('btnMute').textContent=muted?'OFF':'SND';}
@@ -1289,7 +1290,7 @@ function setHudPhase(){
 }
 function renderSquad(){
   squadDirty=false;const el=$('squad');const sq=followers(),all=roster().length;for(const k in hc)if(k.startsWith('sqb'))delete hc[k];
-  el.innerHTML=sq.map((n,i)=>`<div class="sqr" id="sq${i}"><span class="nm" style="color:${n.spec.col}">${n.spec.short}</span><div class="bar"><i id="sqb${i}"></i></div><button data-id="${n.id}" title="Send to base">${n.downed?'DOWN':'TO BASE'}</button></div>`).join('')+(all?`<button id="btnRoster" class="rbtn">SURVIVORS ${all}/${MAXROSTER}</button>`:'');
+  el.innerHTML=sq.map((n,i)=>`<div class="sqr" id="sq${i}"><span class="nm" style="color:${n.spec.col}">${n.spec.short}</span><div class="bar"><i id="sqb${i}"></i></div>${n.downed?'<button disabled>DOWN</button>':`<button data-id="${n.id}" data-m="guard" title="Send home to guard">BASE</button><button data-id="${n.id}" data-m="${SPECIAL[n.cls].id}" title="${SPECIAL[n.cls].desc}">${SPECIAL[n.cls].label}</button>`}</div>`).join('')+(all?`<button id="btnRoster" class="rbtn">SURVIVORS ${all}/${MAXROSTER}</button>`:'');
 }
 const hc={};
 function setT(id,v){if(hc[id]!==v){hc[id]=v;$(id).textContent=v;}}
