@@ -44,6 +44,11 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
 .sqr .bar i{background:var(--green)}
 .sqr button{padding:3px 5px;font-size:.75em;min-width:58px}
 .sqr.down .nm{animation:blink .5s steps(2) infinite}
+.rbtn{margin-top:6px;width:100%;padding:5px 6px;font-size:.8em}
+.rrow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(0,0,0,.25);border:2px solid #000;padding:7px 9px;margin:6px 0;flex-wrap:wrap}
+.rinfo{flex:1;min-width:150px}.rinfo b{display:block}.rwhere{display:block;font-size:.8em;margin:3px 0 4px}
+.rinfo .bar{height:7px;min-width:80px;max-width:180px}.rinfo .bar i{background:var(--green)}
+.rbtns{display:flex;gap:5px}.rbtns button{padding:6px 7px;font-size:.8em;min-width:64px}
 #timeTxt{color:#fff;margin-bottom:4px}
 #timeTxt.night{color:#9fb4ff}
 #timeTxt.dusk{color:#ff9a5a}
@@ -161,6 +166,15 @@ button.sq{padding:6px 8px;min-width:34px}
   <div class="center"><button id="upgClose" class="go bigbtn">DONE</button></div>
 </div></div>
 
+<div id="rosterPanel" class="overlay hidden"><div class="panel wide">
+  <h2>SURVIVORS</h2>
+  <div class="stat"><span>At base + with you</span><b id="rCount">0/20</b></div>
+  <div class="stat"><span>Following you</span><b id="rFollow">0/4</b></div>
+  <p style="font-size:.85em">Special roles (PATROL, HEAL, REPAIR, SCOUT) unlock once a survivor is inside the yellow base zone. Scouts stay within a block or two of home and come back at dusk. The game is paused while this screen is open.</p>
+  <div id="rosterList"></div>
+  <div class="center"><button id="rosterClose" class="go bigbtn">DONE</button></div>
+</div></div>
+
 <div id="menu" class="overlay"><div class="panel center">
   <h1>DEAD WATT</h1>
   <p>A new city every game. Your generator is in one of its buildings. <span class="tag">Keep it running.</span></p>
@@ -179,18 +193,18 @@ button.sq{padding:6px 8px;min-width:34px}
   <div class="cols" style="text-align:left">
     <div><b>KEYBOARD + MOUSE</b>
       <span>WASD move · Shift sprint · mouse aim/fire</span><span>R reload · 1-4 / Q weapons</span>
-      <span>B build · N start night · G whole squad follow/guard</span><span>Build: Z wall · X turret · C spikes · V mine · K sell · F repair · U upgrades</span>
+      <span>B build · N start night · G survivors roster</span><span>Build: Z wall · X turret · C spikes · V mine · K sell · F repair · U upgrades</span>
     </div>
     <div><b>TOUCH</b>
       <span>Left thumb move · right thumb aim + fire</span><span>Swap / Reload / Sprint on the right</span>
-      <span>BUILD, pick a tool, tap the map</span><span>Tap FOLLOW / GUARD next to a survivor</span>
+      <span>BUILD, pick a tool, tap the map</span><span>Tap SURVIVORS in the HUD to give orders</span>
     </div>
   </div>
   <div class="legend">
     <span><b>Gunner</b> steady shooter</span><span><b>Medic</b> heals you and the squad</span>
     <span><b>Mechanic</b> repairs walls and the generator</span><span><b>Scout</b> fast, finds loot faster</span>
   </div>
-  <p>Stand next to crates, fridges, lockers, shelves and cars to search them. Downed survivors have 15 seconds before they're gone for good.</p>
+  <p>Stand next to crates, fridges, lockers, shelves and cars to search them. Up to 20 survivors can live at your base and 4 can follow you. Once home, gunners can PATROL, medics HEAL, mechanics REPAIR and scouts SCOUT nearby. Downed survivors have 15 seconds before they're gone for good.</p>
   <p id="rotateHint" class="hidden" style="color:var(--accent)">Turn your phone sideways for a wider view.</p>
   <p id="bestTxt"></p>
   <button id="btnPlay" class="go bigbtn">START</button>
@@ -415,6 +429,15 @@ function genCity(htype){
   for(const s of starts){reach[s]=1;q.push(s);}
   while(q.length){const i=q.pop(),c=i%COLS,r=(i/COLS)|0;for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]){const nc=c+dc,nr=r+dr;if(!inB(nc,nr))continue;const j=nr*COLS+nc;if(reach[j]||SOLIDS[T[j]])continue;if(nr>=gr&&nr<=gr+1&&nc>=gc&&nc<=gc+1)continue;reach[j]=1;q.push(j);}}
   loot=loot.filter(l=>{const c=(l.x/16)|0,r=(l.y/16)|0;if(l.kind==='car'){return [[1,0],[-1,0],[0,1],[0,-1]].some(([dc,dr])=>inB(c+dc,r+dr)&&reach[(r+dr)*COLS+c+dc]);}return reach[r*COLS+c];});
+  home.posts=[];
+  for(let r=home.y0+1;r<home.y1;r++)for(let c=home.x0+1;c<home.x1;c++){const i=r*COLS+c;if(T[i]!==FL)continue;if(r>=gr&&r<=gr+1&&c>=gc&&c<=gc+1)continue;
+    let nd=false;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++)if(T[(r+dr)*COLS+c+dc]===DR)nd=true;if(nd)continue;
+    const d=Math.hypot(c*16+8-(gc+1)*16,r*16+8-(gr+1)*16);if(d>=18)home.posts.push({x:c*16+8,y:r*16+8,d});}
+  home.posts.sort((a,b)=>a.d-b.d);
+  home.patrol=[];
+  for(const [c0,r0] of [[home.x0-2,home.y0-2],[home.x1+2,home.y0-2],[home.x1+2,home.y1+2],[home.x0-2,home.y1+2]]){let best=null,bd=99;
+    for(let r=r0-3;r<=r0+3;r++)for(let c=c0-3;c<=c0+3;c++){if(!inB(c,r)||!reach[r*COLS+c]||SOLIDS[T[r*COLS+c]]||!inZone(c,r))continue;const d=Math.abs(c-c0)+Math.abs(r-r0);if(d<bd){bd=d;best={x:c*16+8,y:r*16+8};}}
+    if(best)home.patrol.push(best);}
   spawnOut=[];for(let i=0;i<N;i++){const t=T[i];if(reach[i]&&(t===G||t===RD||t===SW||t===LT))spawnOut.push(i);}
 }
 function fillTrees(b,p){for(let r=b.y0;r<=b.y1;r++)for(let c=b.x0;c<=b.x1;c++){if(!inB(c,r)||T[r*COLS+c]!==G)continue;if(r===b.y0||r===b.y1||c===b.x0||c===b.x1)continue;if(Math.random()<p&&tAt(c-1,r)!==TR&&tAt(c,r-1)!==TR)T[r*COLS+c]=TR;}}
@@ -632,9 +655,9 @@ function newGame(){
   if(htype==='church'){S.genBonus=100;gen.maxHp=gen.hp=400;}
   if(htype==='gas')S.freeMines=4;
   genF=new Float32Array(N);plyF=new Float32Array(N);computeGenField();computePlyField();
-  for(let i=0;i<4;i++)spawnRescue(i===0?220:300);
+  for(let i=0;i<5;i++)spawnRescue(i===0?220:300);
   for(let i=0;i<10;i++)spawnZombie(wanderType(),{far:true,mode:'wander'});
-  tool=null;hover=null;squadDirty=true;
+  tool=null;hover=null;squadDirty=rosterDirty=true;fcache.clear();npcId=0;rosterOpen=false;$('rosterPanel').classList.add('hidden');
   ['menu','overOv','pauseOv','upgPanel'].forEach(id=>$(id).classList.add('hidden'));upgOpen=false;
   $('hud').classList.remove('hidden');
   setHudPhase();
@@ -717,8 +740,8 @@ function endNight(){
   const bonus=25+10*S.day;S.scrap+=got+bonus;S.nights++;
   player.hp=player.maxHp;if(!player.alive)respawn();ebullets=[];
   S.day++;S.phase='day';S.dayLen=S.dayT=160;S.duskWarned=false;
-  const nr=ri(1,2);for(let i=0;i<nr;i++)spawnRescue(260);
-  sfx('clear');banner('DAWN · DAY '+S.day,'+'+bonus+' scrap · '+nr+' new survivor'+(nr>1?'s':'')+' spotted',3);
+  const before=npcs.filter(n=>n.state==='trapped').length;for(let i=0,k=ri(2,3);i<k;i++)spawnRescue(260);const nr=npcs.filter(n=>n.state==='trapped').length-before;
+  sfx('clear');banner('DAWN · DAY '+S.day,'+'+bonus+' scrap'+(nr>0?' · '+nr+' new survivor'+(nr>1?'s':'')+' spotted':''),3);
   setHudPhase();
 }
 function gameOver(){
@@ -913,8 +936,14 @@ function bossSlam(z){
 }
 
 // ================= survivors =================
-function makeNPC(cls,x,y){const sp=NPCT[cls];return {cls,spec:sp,x,y,r:4,hp:npcMax(),maxHp:npcMax(),state:'trapped',mode:'follow',downed:false,downT:0,revive:0,cd:rand(.5),aim:0,face:1,anim:Math.random(),moving:false,hurtT:0,flash:0,tz:null,tzT:0,hinted:false,fullT:0,post:null,slot:0,stuck:0};}
+const MAXROSTER=20,MAXFOLLOW=4,SCOUT_R=280;
+const SPECIAL={gunner:{id:'patrol',label:'PATROL',desc:'Walks the perimeter, shoots farther'},medic:{id:'heal',label:'HEAL',desc:'Treats anyone hurt at base, revives the downed'},mechanic:{id:'repair',label:'REPAIR',desc:'Fixes walls, turrets and the generator, even mid-fight'},scout:{id:'scout',label:'SCOUT',desc:'Searches buildings near base, home by dusk'}};
+const MODE_TXT={follow:'Following you',guard:'Guarding base',patrol:'Patrolling base',heal:'Medic on duty',repair:'Repairing base',scout:'Scouting nearby'};
+const MODE_COL={follow:'#6ae0ff',guard:'#f2c230',patrol:'#ff6a5a',heal:'#ffffff',repair:'#ffb070',scout:'#8aff9a'};
+let npcId=0,rosterOpen=false,rosterDirty=true;
+function makeNPC(cls,x,y){const sp=NPCT[cls];return {id:++npcId,cls,spec:sp,x,y,r:4,hp:npcMax(),maxHp:npcMax(),state:'trapped',mode:'follow',downed:false,downT:0,revive:0,cd:rand(.5),aim:0,face:1,anim:Math.random(),moving:false,hurtT:0,flash:0,tz:null,tzT:0,hinted:false,fullT:0,post:null,slot:0,stuck:0,wp:0,sT:null,sTimer:0,sProg:0,retreat:false};}
 function spawnRescue(minD){
+  if(npcs.filter(n=>n.state==='trapped').length>=7)return;
   let x,y,ok=false;
   for(let t=0;t<120&&!ok;t++){
     const i=reachIdx();x=(i%COLS)*16+8;y=((i/COLS)|0)*16+8;
@@ -929,22 +958,60 @@ function spawnRescue(minD){
   for(let k=0;k<g;k++){const type=S.day>=3&&Math.random()<.15?'brute':Math.random()<.3?'runner':'walker';const z=spawnZombie(type,{near:n,rad:34,mode:'guard',guardOf:n});z.gx=n.x;z.gy=n.y;}
 }
 function reachIdx(){for(;;){const i=(Math.random()*N)|0;if(reach[i]&&!SOLIDS[T[i]])return i;}}
-function squad(){return npcs.filter(n=>n.state==='squad');}
+function roster(){return npcs.filter(n=>n.state==='squad');}
+function followers(){return npcs.filter(n=>n.state==='squad'&&n.mode==='follow');}
+function atBase(n){return inZone((n.x/16)|0,(n.y/16)|0);}
+function tileOf(x,y){return clamp((y/16)|0,0,ROWS-1)*COLS+clamp((x/16)|0,0,COLS-1);}
+const fcache=new Map();
+function fieldTo(i){let f=fcache.get(i);if(f){fcache.delete(i);fcache.set(i,f);return f;}f=new Float32Array(N);dijkstra(f,[i],false);fcache.set(i,f);if(fcache.size>48)fcache.delete(fcache.keys().next().value);return f;}
 function hurtNPC(n,d){
   if(n.downed||n.state!=='squad')return;
   n.hp-=d;n.hurtT=0.15;sfx('hurt');
   for(let k=0;k<4;k++)parts.push({x:n.x,y:n.y-5,vx:rand(-40,40),vy:rand(-50,10),life:.3,max:.3,c:'#b3261e',s:1,g:150});
-  if(n.hp<=0){n.hp=0;n.downed=true;n.downT=15;n.revive=0;toast(n.spec.name+' IS DOWN · revive within 15s',n.spec.col);squadDirty=true;}
+  if(n.hp<=0){n.hp=0;n.downed=true;n.downT=15;n.revive=0;toast(n.spec.name+' IS DOWN · revive within 15s',n.spec.col);squadDirty=rosterDirty=true;}
 }
-function setNPCMode(n,mode){
-  n.mode=mode;
-  if(mode==='guard'){const used=new Set(squad().filter(o=>o!==n&&o.mode==='guard').map(o=>o.slot));let s=0;while(used.has(s))s++;n.slot=s;
-    const a=Math.PI/4+s*Math.PI/2,rad=26+Math.floor(s/4)*12;let px=gen.x+Math.cos(a+(s>=4?Math.PI/4:0))*rad,py=gen.y+Math.sin(a+(s>=4?Math.PI/4:0))*rad;
-    if(blockP(px,py,4)){px=gen.x;py=gen.y+22;}n.post={x:px,y:py};}
-  squadDirty=true;
+function assignPost(n){const used=new Set(roster().filter(o=>o!==n).map(o=>o.slot));let s=0;while(used.has(s))s++;n.slot=s;const ps=home.posts;n.post=ps.length?ps[s%ps.length]:{x:gen.x,y:gen.y+22};}
+function nearestWp(n){let bi=0,bd=1e9;home.patrol.forEach((p,i)=>{const d=Math.hypot(p.x-n.x,p.y-n.y);if(d<bd){bd=d;bi=i;}});return bi;}
+function setNPCMode(n,mode,quiet){
+  if(n.mode===mode)return true;
+  if(n.downed){if(!quiet)toast(n.spec.name+' is down','#e0483e');return false;}
+  if(mode==='follow'&&followers().length>=MAXFOLLOW){if(!quiet){toast('Only 4 survivors can follow you at once','#f2c230');sfx('err');}return false;}
+  if(mode===SPECIAL[n.cls].id&&!atBase(n)){if(!quiet){toast('Bring the '+n.spec.name.toLowerCase()+' inside the base zone first','#f2c230');sfx('err');}return false;}
+  n.mode=mode;n.sT=null;n.retreat=false;n.wp=nearestWp(n);squadDirty=rosterDirty=true;
+  if(!quiet)toast(n.spec.name+': '+MODE_TXT[mode].toUpperCase(),MODE_COL[mode]);
+  return true;
+}
+function npcMoveTo(n,tx,ty,thr,dt,mul,F){
+  const dd=Math.hypot(tx-n.x,ty-n.y);if(dd<=thr){n.moving=false;return true;}
+  let dx,dy;
+  if(dd<70&&los(n.x,n.y,tx,ty)){dx=tx-n.x;dy=ty-n.y;}
+  else{const f=fieldDir(n.x,n.y,F||fieldTo(tileOf(tx,ty)));if(f){dx=f[0];dy=f[1];}else{dx=tx-n.x;dy=ty-n.y;}}
+  const l=Math.hypot(dx,dy)||1,sp=n.spec.spd*(mul||1);
+  const moved=slide(n,dx/l*sp*dt,dy/l*sp*dt);n.moving=moved;if(moved){n.anim+=dt;n.stuck=0;}else n.stuck+=dt;
+  if(!n.tz)n.aim=Math.atan2(dy,dx);
+  if(n.stuck>1.5){const a=rand(Math.PI*2);slide(n,Math.cos(a)*3,Math.sin(a)*3);n.stuck=0;}
+  return false;
+}
+function scoutPick(n){
+  const taken=new Set(roster().filter(o=>o!==n&&o.sT).map(o=>o.sT));
+  let best=null,bd=1e9;
+  for(const c of loot){if(c.searched||taken.has(c))continue;if(Math.hypot(c.x-gen.x,c.y-gen.y)>SCOUT_R)continue;const d=Math.hypot(c.x-n.x,c.y-n.y);if(d<bd){bd=d;best=c;}}
+  if(best)return best;
+  for(let t=0;t<40;t++){const i=reachIdx(),x=(i%COLS)*16+8,y=((i/COLS)|0)*16+8,dg=Math.hypot(x-gen.x,y-gen.y);if(dg<SCOUT_R&&dg>80)return {x,y,wander:true};}
+  return null;
+}
+function scoutLoot(n,c){
+  c.searched=true;sfx('search');const res=wpick(BT[c.btype].loot);let msg=null;
+  const drop=k=>{const p=home.posts[0]||{x:gen.x,y:gen.y+22};spawnItem(k,p.x+rand(-6,6),p.y+rand(-4,4),9999);};
+  if(res==='scrap'){const v=ri(8,18)+S.day*3;S.scrap+=v;msg='+'+v+' scrap';}
+  else if(res==='weapon'){const locked=UNLOCKS.filter(id=>up[id]<1);if(locked.length){const id=pick(locked);applyUpg(id);msg='a '+WEAP[id].name+' · key '+(WORDER.indexOf(id)+1);}else{drop('upgrade');msg='an upgrade crate · left at the generator';}}
+  else if(res==='mines'){S.freeMines+=2;msg='2 free mines';}
+  else if(res!=='empty'){drop(res);msg=ITEMS[res].name.toLowerCase()+' · left at the generator';}
+  if(msg)toast('SCOUT FOUND '+msg,NPCT.scout.col);
+  for(let k=0;k<6;k++)parts.push({x:c.x,y:c.y-4,vx:rand(-30,30),vy:rand(-40,-5),life:.35,max:.35,c:'#d8c8a0',s:1,g:90});
 }
 function updateNPCs(dt){
-  const sq=squad();
+  const ros=roster(),dusk=S.phase==='night'||S.dayT<25;
   for(const n of npcs){
     if(n.state==='trapped'){
       n.anim+=dt*.3;
@@ -952,9 +1019,13 @@ function updateNPCs(dt){
       const dP=player.alive?hyp(player,n):9999;
       if(guards&&dP<120&&!n.hinted){n.hinted=true;toast('Clear the zombies around the '+n.spec.name.toLowerCase()+' to rescue them',n.spec.col);}
       if(!guards&&dP<40){
-        if(sq.length>=4){n.fullT-=dt;if(n.fullT<=0){n.fullT=6;toast('Squad is full (4)','#f2c230');}}
-        else{n.state='squad';n.hp=n.maxHp=npcMax();S.rescued++;setNPCMode(n,'follow');sfx('rescue');toast(n.spec.name+' JOINED YOUR SQUAD',n.spec.col);
-          for(let k=0;k<12;k++)parts.push({x:n.x,y:n.y-6,vx:rand(-40,40),vy:rand(-60,-10),life:.5,max:.5,c:n.spec.col,s:1,g:60});}
+        if(roster().length>=MAXROSTER){n.fullT-=dt;if(n.fullT<=0){n.fullT=6;toast('Your base is full ('+MAXROSTER+' survivors)','#f2c230');}}
+        else{
+          const f=followers().length<MAXFOLLOW;
+          n.state='squad';n.hp=n.maxHp=npcMax();S.rescued++;assignPost(n);n.mode=f?'follow':'guard';squadDirty=rosterDirty=true;sfx('rescue');
+          toast(n.spec.name+' JOINED · '+(f?'following you':'4 already following, heading to base'),n.spec.col);
+          for(let k=0;k<12;k++)parts.push({x:n.x,y:n.y-6,vx:rand(-40,40),vy:rand(-60,-10),life:.5,max:.5,c:n.spec.col,s:1,g:60});
+        }
       }
       continue;
     }
@@ -963,40 +1034,70 @@ function updateNPCs(dt){
     if(n.downed){
       n.downT-=dt;let rv=0;
       if(player.alive&&hyp(player,n)<16)rv=1;
-      for(const m of sq)if(m!==n&&!m.downed&&m.cls==='medic'&&hyp(m,n)<18)rv=Math.max(rv,1.5);
-      if(rv){n.revive+=dt*rv/1.5;if(n.revive>=1){n.downed=false;n.hp=n.maxHp*.5;toast(n.spec.name+' is back up',n.spec.col);squadDirty=true;}}
+      for(const m of ros)if(m!==n&&!m.downed&&m.cls==='medic'&&hyp(m,n)<18)rv=Math.max(rv,m.mode==='heal'?2.2:1.5);
+      if(rv){n.revive+=dt*rv/1.5;if(n.revive>=1){n.downed=false;n.hp=n.maxHp*.5;toast(n.spec.name+' is back up',n.spec.col);squadDirty=rosterDirty=true;}}
       else n.revive=Math.max(0,n.revive-dt*.5);
-      if(n.downed&&n.downT<=0){n.state='dead';S.lost++;toast(n.spec.name+' DIDN\'T MAKE IT','#e0483e');squadDirty=true;splat(n.x,n.y,['#7a1a14','#5c120e'],10,4);}
+      if(n.downed&&n.downT<=0){n.state='dead';S.lost++;toast(n.spec.name+' DIDN\'T MAKE IT','#e0483e');squadDirty=rosterDirty=true;splat(n.x,n.y,['#7a1a14','#5c120e'],10,4);}
       continue;
     }
-    // medic heals
-    if(n.cls==='medic'){for(const a of [player,...sq]){if(a===player?!player.alive:a.downed)continue;if(a.hp<a.maxHp&&hyp(a,n)<44){a.hp=Math.min(a.maxHp,a.hp+4*dt);if(Math.random()<dt*4)parts.push({x:a.x+rand(-3,3),y:a.y-8,vx:0,vy:-14,life:.5,max:.5,c:'#7dff8a',s:1,g:0});}}}
-    // mechanic repairs
-    if(n.cls==='mechanic'&&!zombies.some(z=>!z.dead&&Math.abs(z.x-n.x)<60&&Math.abs(z.y-n.y)<60)){
+    const m=n.mode;
+    // medic aura
+    if(n.cls==='medic'){const rad=m==='heal'?60:44,rate=m==='heal'?6:4;
+      for(const a of [player,...ros]){if(a===player?!player.alive:a.downed)continue;if(a.hp<a.maxHp&&hyp(a,n)<rad){a.hp=Math.min(a.maxHp,a.hp+rate*dt);if(Math.random()<dt*4)parts.push({x:a.x+rand(-3,3),y:a.y-8,vx:0,vy:-14,life:.5,max:.5,c:'#7dff8a',s:1,g:0});}}}
+    // mechanic passive repair when not on repair duty
+    if(n.cls==='mechanic'&&m!=='repair'&&!zombies.some(z=>!z.dead&&Math.abs(z.x-n.x)<60&&Math.abs(z.y-n.y)<60)){
       let tgt=null,worst=1;for(const s of [gen,...structs]){if(s.hp<s.maxHp&&Math.hypot(s.x-n.x,s.y-n.y)<80){const f=s.hp/s.maxHp;if(f<worst){worst=f;tgt=s;}}}
       if(tgt){tgt.hp=Math.min(tgt.maxHp,tgt.hp+6*dt);if(Math.random()<dt*5)parts.push({x:tgt.x+rand(-6,6),y:tgt.y+rand(-6,4),vx:rand(-20,20),vy:rand(-30,-5),life:.3,max:.3,c:'#ffe680',s:1,g:80});}
     }
     // pick a zombie to shoot
+    const range=n.spec.range+(m==='patrol'?25:0);
     n.tzT-=dt;
-    if(n.tzT<=0){n.tzT=0.2;n.tz=null;let bd=n.spec.range;for(const z of zombies){if(z.dead||z.mode==='guard'&&!z.tgt&&Math.hypot(z.x-n.x,z.y-n.y)>60)continue;const d=Math.hypot(z.x-n.x,z.y-n.y);if(d<bd&&los(n.x,n.y-4,z.x,z.y-z.hc)){bd=d;n.tz=z;}}}
+    if(n.tzT<=0){n.tzT=0.2+Math.random()*0.1;n.tz=null;let bd=range;for(const z of zombies){if(z.dead)continue;const ax=Math.abs(z.x-n.x),ay=Math.abs(z.y-n.y);if(ax>bd||ay>bd)continue;if(z.mode==='guard'&&!z.tgt&&ax+ay>80)continue;const d=Math.hypot(ax,ay);if(d<bd&&los(n.x,n.y-4,z.x,z.y-z.hc)){bd=d;n.tz=z;}}}
     if(n.tz&&n.tz.dead)n.tz=null;
     if(n.tz){const z=n.tz;n.aim=Math.atan2(z.y-z.hc-(n.y-4),z.x-n.x);
-      if(n.cd<=0){n.cd=n.spec.int*rand(.9,1.15);const a=n.aim+rand(-.06,.06),sp=260;
-        bullets.push({x:n.x+Math.cos(a)*6,y:n.y-4+Math.sin(a)*6,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:n.spec.dmg*(1+0.3*up.squad),life:.6,c:n.spec.bul,pierce:0});n.flash=.05;sfx('npc');}}
-    // movement
-    let tx,ty,thr,F;
-    if(n.mode==='follow'&&player.alive){const k=sq.filter(m=>m.mode==='follow').indexOf(n),a=player.aim+Math.PI+(k-1.5)*0.7;tx=player.x+Math.cos(a)*18;ty=player.y+Math.sin(a)*18;thr=10;F=plyF;}
-    else{const p=n.post||{x:gen.x,y:gen.y+22};tx=p.x;ty=p.y;thr=5;F=genF;}
-    const dd=Math.hypot(tx-n.x,ty-n.y);
-    if(dd>thr){
-      let dx,dy;
-      if(dd<60&&los(n.x,n.y,tx,ty)){dx=tx-n.x;dy=ty-n.y;}
-      else{const f=fieldDir(n.x,n.y,F);if(f){dx=f[0];dy=f[1];}else{dx=tx-n.x;dy=ty-n.y;}}
-      const l=Math.hypot(dx,dy)||1,sp=n.spec.spd*(n.mode==='follow'&&dd>70?1.35:1);
-      const moved=slide(n,dx/l*sp*dt,dy/l*sp*dt);n.moving=moved;if(moved){n.anim+=dt;n.stuck=0;}else n.stuck+=dt;
-      if(!n.tz)n.aim=Math.atan2(dy,dx);
-      if(n.mode==='follow'&&(dd>520||n.stuck>3)&&player.alive){const a=rand(Math.PI*2);const px=player.x+Math.cos(a)*14,py=player.y+Math.sin(a)*14;if(!blockP(px,py,4)){n.x=px;n.y=py;n.stuck=0;}}
-    }else n.moving=false;
+      if(n.cd<=0){n.cd=n.spec.int*rand(.9,1.15)*(m==='patrol'?0.85:1);const a=n.aim+rand(-.06,.06),sp=260;
+        bullets.push({x:n.x+Math.cos(a)*6,y:n.y-4+Math.sin(a)*6,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:n.spec.dmg*(1+0.3*up.squad),life:.6+(m==='patrol'?.1:0),c:n.spec.bul,pierce:0});n.flash=.05;sfx('npc');}}
+    const post=n.post||{x:gen.x,y:gen.y+22};
+    const goPost=()=>{if(!(n.tz&&atBase(n)))npcMoveTo(n,post.x,post.y,4,dt,1);else n.moving=false;};
+    if(m==='follow'){
+      if(!player.alive){goPost();}
+      else{const fl=ros.filter(o=>o.mode==='follow'),k=fl.indexOf(n),a=player.aim+Math.PI+(k-1.5)*0.7,tx=player.x+Math.cos(a)*18,ty=player.y+Math.sin(a)*18,dd=Math.hypot(tx-n.x,ty-n.y);
+        npcMoveTo(n,tx,ty,10,dt,dd>70?1.35:1,dd<70?null:plyF);
+        if(dd>520||n.stuck>3){const b=rand(Math.PI*2),px=player.x+Math.cos(b)*14,py=player.y+Math.sin(b)*14;if(!blockP(px,py,4)){n.x=px;n.y=py;n.stuck=0;}}}
+    }
+    else if(m==='patrol'){
+      if(n.tz&&atBase(n))n.moving=false;
+      else if(!home.patrol.length)goPost();
+      else{const p=home.patrol[n.wp%home.patrol.length];if(npcMoveTo(n,p.x,p.y,8,dt,0.85))n.wp=(n.wp+1)%home.patrol.length;}
+    }
+    else if(m==='repair'){
+      let tgt=null,worst=0.999;
+      for(const s of [gen,...structs]){if(s!==gen&&!inZone(s.c,s.r))continue;const f=s.hp/s.maxHp;if(f<worst){worst=f;tgt=s;}}
+      if(tgt){const ty=tgt===gen?gen.y+20:tgt.y,reachD=tgt===gen?6:12;
+        if(npcMoveTo(n,tgt.x,ty,reachD,dt,1.15)||Math.hypot(tgt.x-n.x,tgt.y-n.y)<(tgt===gen?26:16)){n.moving=false;tgt.hp=Math.min(tgt.maxHp,tgt.hp+12*dt);n.aim=Math.atan2(tgt.y-n.y,tgt.x-n.x);
+          if(Math.random()<dt*8)parts.push({x:tgt.x+rand(-6,6),y:tgt.y+rand(-6,4),vx:rand(-20,20),vy:rand(-30,-5),life:.3,max:.3,c:'#ffe680',s:1,g:80});}}
+      else goPost();
+    }
+    else if(m==='heal'){
+      let tgt=null,worst=0.9;
+      for(const a of ros){if(a===n||!atBase(a))continue;if(a.downed){tgt=a;break;}const f=a.hp/a.maxHp;if(f<worst){worst=f;tgt=a;}}
+      if(!tgt&&player.alive&&atBase(player)&&player.hp/player.maxHp<worst)tgt=player;
+      if(tgt){npcMoveTo(n,tgt.x,tgt.y,tgt.downed?10:20,dt,1.15);}
+      else goPost();
+    }
+    else if(m==='scout'){
+      if(n.hp<n.maxHp*0.4)n.retreat=true;if(n.retreat&&n.hp>=n.maxHp*0.85)n.retreat=false;
+      if(dusk||n.retreat){n.sT=null;goPost();}
+      else{
+        if(!n.sT||n.sT.searched||n.sTimer>25){n.sT=scoutPick(n);n.sTimer=0;n.sProg=0;}
+        n.sTimer+=dt;
+        if(n.sT){const t=n.sT;
+          if(n.tz&&Math.hypot(n.tz.x-n.x,n.tz.y-n.y)<50)n.moving=false;
+          else if(npcMoveTo(n,t.x,t.y,t.wander?10:(t.kind==='car'?14:10),dt,1)){if(t.wander)n.sT=null;else{n.sProg+=dt/1.6;if(n.sProg>=1){scoutLoot(n,t);n.sT=null;}}}}
+        else goPost();
+      }
+    }
+    else goPost();
     n.face=Math.cos(n.aim)<0?-1:1;
   }
   for(let i=npcs.length-1;i>=0;i--)if(npcs[i].state==='dead')npcs.splice(i,1);
@@ -1032,7 +1133,7 @@ function applyUpg(id){
   if(id==='gen'){gen.maxHp=300+75*up.gen+S.genBonus;gen.hp=gen.maxHp;}
   if(id==='wall')for(const s of structs)if(s.type==='wall'){const r=s.hp/s.maxHp;s.maxHp=wallMax();s.hp=r*s.maxHp;}
   if(id==='mag')for(const k in player.ammo)player.ammo[k]=wstat(k).mag;
-  if(id==='squad')for(const n of squad()){const r=n.hp/n.maxHp;n.maxHp=npcMax();n.hp=r*n.maxHp;}
+  if(id==='squad')for(const n of roster()){const r=n.hp/n.maxHp;n.maxHp=npcMax();n.hp=r*n.maxHp;}
   if(UNLOCKS.includes(id)){player.has[id]=true;player.ammo[id]=wstat(id).mag;}
 }
 function freeUpgrade(){const pool=UPG.filter(u=>up[u.id]<u.max);if(pool.length){const u=pick(pool);applyUpg(u.id);return 'FREE: '+u.name.toUpperCase();}S.scrap+=100;return '+100 SCRAP';}
@@ -1074,7 +1175,7 @@ document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('selectstart',e=>e.preventDefault());
 cv.addEventListener('pointerdown',e=>{
-  ensureAudio();if(!S||S.state!=='play'||S.paused)return;e.preventDefault();
+  ensureAudio();if(!S||S.state!=='play'||S.paused||rosterOpen)return;e.preventDefault();
   if(e.pointerType==='mouse'){
     mouse.x=e.clientX;mouse.y=e.clientY;mouse.inside=true;
     if(e.button===2){tool=null;updateToolBtns();return;}if(e.button!==0)return;
@@ -1098,6 +1199,7 @@ addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(k))e.preventDefault();
   if(!S||S.state!=='play')return;ensureAudio();
   if(k==='KeyM')toggleMute();
+  if(rosterOpen){if(k==='Escape'||k==='KeyG')toggleRoster(false);return;}
   if(k==='KeyP'||(k==='Escape'&&!(tool||upgOpen||S.buildOpen))){togglePause();return;}
   if(S.paused)return;
   if(k==='Escape'){if(upgOpen)closeUpg();else if(tool){tool=null;updateToolBtns();}else toggleBuild(false);return;}
@@ -1105,7 +1207,7 @@ addEventListener('keydown',e=>{
   if(k==='KeyR')startReload();
   const di=['Digit1','Digit2','Digit3','Digit4'].indexOf(k);if(di>=0)swapWeapon(WORDER[di]);
   if(k==='KeyQ')swapWeapon();
-  if(k==='KeyG')toggleAllSquad();
+  if(k==='KeyG'){toggleRoster();return;}
   if(S.phase==='day'){
     if(k==='KeyN')startNight();
     if(k==='KeyB')toggleBuild();
@@ -1123,7 +1225,24 @@ function btn(id,fn){$(id).addEventListener('click',e=>{ensureAudio();e.currentTa
 document.querySelectorAll('#buildbar [data-tool]').forEach(b=>b.addEventListener('click',e=>{ensureAudio();e.currentTarget.blur();setTool(b.dataset.tool);}));
 function setTool(t){tool=tool===t?null:t;hover=null;updateToolBtns();}
 function toggleBuild(force){if(S.phase!=='day')return;S.buildOpen=force===undefined?!S.buildOpen:force;if(!S.buildOpen)tool=null;setHudPhase();}
-function toggleAllSquad(){const sq=squad();if(!sq.length)return;const to=sq.some(n=>n.mode==='follow')?'guard':'follow';sq.forEach(n=>setNPCMode(n,to));toast('Squad: '+(to==='guard'?'GUARD BASE':'FOLLOW ME'),'#8aff9a');}
+function toggleRoster(force){
+  const open=force===undefined?!rosterOpen:force;if(open&&!roster().length){toast('No survivors yet · rescue some in the city','#bfae88');return;}
+  rosterOpen=open;$('rosterPanel').classList.toggle('hidden',!open);mouse.down=false;sprintHeld=false;stickEnd(sticks.L);stickEnd(sticks.R);if(open){rosterDirty=true;renderRoster();}
+}
+function renderRoster(){
+  rosterDirty=false;const ros=roster(),nf=followers().length;
+  $('rFollow').textContent=nf+'/'+MAXFOLLOW;$('rCount').textContent=ros.length+'/'+MAXROSTER;
+  const order={follow:0,scout:1,patrol:2,repair:3,heal:4,guard:5};
+  ros.sort((a,b)=>(order[a.mode]-order[b.mode])||a.cls.localeCompare(b.cls));
+  $('rosterList').innerHTML=ros.map(n=>{
+    const sp=SPECIAL[n.cls],base=atBase(n),hpF=n.downed?0:n.hp/n.maxHp;
+    const where=n.downed?'DOWN · '+Math.ceil(n.downT)+'s to revive':(MODE_TXT[n.mode]+(n.mode!=='follow'&&!base?' · on the way':''));
+    const fb=`<button data-id="${n.id}" data-m="follow" class="${n.mode==='follow'?'sel':''}" ${n.downed||(n.mode!=='follow'&&nf>=MAXFOLLOW)?'disabled':''}>FOLLOW</button>`;
+    const gb=`<button data-id="${n.id}" data-m="guard" class="${n.mode==='guard'?'sel':''}" ${n.downed?'disabled':''}>GUARD</button>`;
+    const xb=`<button data-id="${n.id}" data-m="${sp.id}" class="${n.mode===sp.id?'sel':''}" ${n.downed||(!base&&n.mode!==sp.id)?'disabled':''} title="${sp.desc}">${sp.label}</button>`;
+    return `<div class="rrow"><div class="rinfo"><b style="color:${n.spec.col}">${n.spec.name}</b><span class="rwhere" style="color:${n.downed?'#e0483e':MODE_COL[n.mode]}">${where}</span><div class="bar"><i style="width:${(hpF*100).toFixed(0)}%"></i></div></div><div class="rbtns">${fb}${gb}${xb}</div></div>`;
+  }).join('');
+}
 const TOOLTIP={wall:'Blocks zombies until smashed',turret:'Auto-fires at anything in range',spikes:'Slows and shreds zombies',mine:'Explodes once when stepped on',sell:'Refunds half the price'};
 function updateToolBtns(){
   document.querySelectorAll('#buildbar [data-tool]').forEach(b=>{const t=b.dataset.tool;b.classList.toggle('sel',t===tool);if(COST[t]!==undefined){const c=toolCost(t);b.querySelector('small').textContent=t==='mine'&&S.freeMines>0?'FREE x'+S.freeMines:'$'+c;b.classList.toggle('poor',S.scrap<c);}});
@@ -1138,7 +1257,9 @@ btn('btnSwap',()=>swapWeapon());btn('btnReload',startReload);
 ['btnSwap','btnReload','btnSprint'].forEach(id=>$(id).addEventListener('pointerdown',e=>e.stopPropagation()));
 $('btnSprint').addEventListener('pointerdown',e=>{sprintHeld=true;e.preventDefault();});
 ['pointerup','pointercancel'].forEach(ev=>$('btnSprint').addEventListener(ev,()=>{sprintHeld=false;}));
-$('squad').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;e.stopPropagation();b.blur();const n=squad()[+b.dataset.i];if(n&&!n.downed){setNPCMode(n,n.mode==='follow'?'guard':'follow');toast(n.spec.name+': '+(n.mode==='guard'?'GUARD BASE':'FOLLOW ME'),n.spec.col);}});
+$('squad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();b.blur();ensureAudio();if(b.id==='btnRoster'){toggleRoster(true);return;}const n=npcs.find(o=>o.id===+b.dataset.id);if(n&&!n.downed)setNPCMode(n,'guard');});
+$('rosterList').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b||b.disabled)return;b.blur();const n=npcs.find(o=>o.id===+b.dataset.id);if(n){setNPCMode(n,b.dataset.m);renderRoster();}});
+btn('rosterClose',()=>toggleRoster(false));
 function toggleMute(){muted=!muted;$('btnMute').textContent=muted?'OFF':'SND';}
 function togglePause(){if(!S||S.state!=='play')return;S.paused=!S.paused;$('pauseOv').classList.toggle('hidden',!S.paused);mouse.down=false;sprintHeld=false;stickEnd(sticks.L);stickEnd(sticks.R);}
 function openUpg(){if(S.phase!=='day')return;upgOpen=true;tool=null;updateToolBtns();renderUpg();$('upgPanel').classList.remove('hidden');}
@@ -1168,8 +1289,8 @@ function setHudPhase(){
   if(!day)closeUpg();updateToolBtns();
 }
 function renderSquad(){
-  squadDirty=false;const el=$('squad');const sq=squad();for(const k in hc)if(k.startsWith('sqb'))delete hc[k];
-  el.innerHTML=sq.map((n,i)=>`<div class="sqr" id="sq${i}"><span class="nm" style="color:${n.spec.col}">${n.spec.short}</span><div class="bar"><i id="sqb${i}"></i></div><button data-i="${i}" class="${n.mode==='guard'?'sel':''}">${n.downed?'DOWN':n.mode==='guard'?'GUARD':'FOLLOW'}</button></div>`).join('');
+  squadDirty=false;const el=$('squad');const sq=followers(),all=roster().length;for(const k in hc)if(k.startsWith('sqb'))delete hc[k];
+  el.innerHTML=sq.map((n,i)=>`<div class="sqr" id="sq${i}"><span class="nm" style="color:${n.spec.col}">${n.spec.short}</span><div class="bar"><i id="sqb${i}"></i></div><button data-id="${n.id}" title="Send to base">${n.downed?'DOWN':'TO BASE'}</button></div>`).join('')+(all?`<button id="btnRoster" class="rbtn">SURVIVORS ${all}/${MAXROSTER}</button>`:'');
 }
 const hc={};
 function setT(id,v){if(hc[id]!==v){hc[id]=v;$(id).textContent=v;}}
@@ -1188,7 +1309,7 @@ function updateHUD(){
   setT('buffs',(player.buffs.rapid>0?'RAPID '+Math.ceil(player.buffs.rapid)+'s ':'')+(player.buffs.power>0?'DMG x2 '+Math.ceil(player.buffs.power)+'s':'')+(S.freeMines>0&&S.phase==='day'?' MINES x'+S.freeMines:''));
   const boss=zombies.find(z=>z.type==='boss'&&!z.dead);const hb=!boss;if(hc.hb!==hb){hc.hb=hb;$('bossWrap').classList.toggle('hidden',hb);}if(boss)setW('bossBar','boss',boss.hp/boss.max);
   if(squadDirty)renderSquad();
-  squad().forEach((n,i)=>{setW('sqb'+i,'sqb'+i+n.cls,n.downed?n.downT/15:n.hp/n.maxHp);const row=$('sq'+i);if(row){const dn=n.downed;if(row.classList.contains('down')!==dn){row.classList.toggle('down',dn);squadDirty=true;}}});
+  followers().forEach((n,i)=>{setW('sqb'+i,'sqb'+i+n.cls,n.downed?n.downT/15:n.hp/n.maxHp);const row=$('sq'+i);if(row){const dn=n.downed;if(row.classList.contains('down')!==dn){row.classList.toggle('down',dn);squadDirty=true;}}});
   if(S.phase==='day'&&S.buildOpen){
     const rc=repairCost(),rs=rc>0?'$'+rc:'OK';if(hc.rc!==rs){hc.rc=rs;$('btnRepair').innerHTML='REPAIR<br><small>'+rs+'</small>';}
     if(hc.sc!==S.scrap+'/'+S.freeMines){hc.sc=S.scrap+'/'+S.freeMines;updateToolBtns();}
@@ -1202,10 +1323,10 @@ function drawMini(){
   const z=home.zone;g.strokeStyle='rgba(242,194,48,.6)';g.lineWidth=1;g.strokeRect(z.x0+.5,z.y0+.5,z.x1-z.x0,z.y1-z.y0);
   g.strokeStyle='rgba(255,255,255,.5)';g.strokeRect(camX/16+.5,camY/16+.5,VW/16,VH/16);
   const blink=Math.floor(S.time*3)%2;
-  const scout=squad().some(n=>n.cls==='scout'&&!n.downed);
+  const scout=roster().some(n=>n.cls==='scout'&&!n.downed);
   for(const l of loot){if(l.searched)continue;if(scout&&Math.hypot(l.x-player.x,l.y-player.y)<260)P('#ffe680',l.x/16,l.y/16);}
   for(const zz of zombies){if(zz.dead)continue;if(Math.hypot(zz.x-player.x,zz.y-player.y)<240||zz.type==='boss')P(zz.type==='boss'?'#d98aff':'#ff3b3b',zz.x/16,zz.y/16);}
-  for(const n of npcs){if(n.state==='trapped'){if(blink)P('#7dff8a',n.x/16-1,n.y/16-1,3,3);}else P(n.downed?(blink?'#ff3b3b':'#fff'):'#6ae0ff',n.x/16,n.y/16,2,2);}
+  for(const n of npcs){if(n.state==='trapped'){if(blink)P('#7dff8a',n.x/16-1,n.y/16-1,3,3);}else P(n.downed?(blink?'#ff3b3b':'#fff'):MODE_COL[n.mode],n.x/16,n.y/16,2,2);}
   if(blink||S.phase==='night')P('#ffe680',gen.x/16-1,gen.y/16-1,2,2);
   if(player.alive){P('#000',player.x/16-1.5,player.y/16-1.5,3,3);P('#fff',player.x/16-1,player.y/16-1,2,2);}
 }
@@ -1238,7 +1359,7 @@ function update(dt){
     for(let i=items.length-1;i>=0;i--){items[i].life-=dt;if(items[i].life<=0)items.splice(i,1);}
     // searching
     S.searching=null;
-    if(player.alive){const scoutNear=squad().some(n=>n.cls==='scout'&&!n.downed&&hyp(n,player)<70);
+    if(player.alive){const scoutNear=followers().some(n=>n.cls==='scout'&&!n.downed&&hyp(n,player)<70);
       for(const c of loot){if(c.searched)continue;const d=Math.abs(c.x-player.x)+Math.abs(c.y-player.y);if(d>40){c.prog=Math.max(0,c.prog-dt);continue;}
         if(Math.hypot(c.x-player.x,c.y-player.y)<c.rad){c.prog+=dt*(scoutNear?2:1)/1.1;S.searching=c;if(c.prog>=1)openContainer(c);}else c.prog=Math.max(0,c.prog-dt);}}
   }
@@ -1352,7 +1473,7 @@ function drawNPC(n){
   if(n.downed){vx.globalAlpha=.55;vx.drawImage(n.spec.spr.a.n,R(n.x-4),R(n.y-8));vx.globalAlpha=1;ring(n.x,n.y-3,8,'#ff4a3a',.4+.4*Math.sin(S.time*8));hpBar(n.x,n.y-12,12,n.downT/15,'#ff4a3a');if(n.revive>0)hpBar(n.x,n.y-15,12,n.revive,'#7dff8a');return;}
   drawPerson(n,n.spec.spr,n.cls==='gunner'?'smg':'pistol',6,'#fff3a0');
   if(n.state==='trapped'){if(Math.floor(S.time*2)%2){vx.fillStyle='#fff';vx.fillRect(R(n.x),R(n.y)-17,1,3);vx.fillRect(R(n.x),R(n.y)-13,1,1);}return;}
-  vx.fillStyle=n.mode==='guard'?'#f2c230':'#6ae0ff';vx.fillRect(R(n.x)-1,R(n.y)-13,2,1);
+  vx.fillStyle=MODE_COL[n.mode];vx.fillRect(R(n.x)-1,R(n.y)-13,2,1);
   if(n.hp<n.maxHp)hpBar(n.x,n.y-11,8,n.hp/n.maxHp,'#7dff8a');
 }
 function drawZombie(z){
@@ -1439,7 +1560,7 @@ function render(){
     const light=(x,y,r,s=1)=>{const lx=x-camX+sx,ly=y-camY+sy;if(lx<-r||ly<-r||lx>VW+r||ly>VH+r)return;const g=dk.createRadialGradient(lx,ly,0,lx,ly,r);g.addColorStop(0,`rgba(0,0,0,${s})`);g.addColorStop(0.6,`rgba(0,0,0,${s*0.7})`);g.addColorStop(1,'rgba(0,0,0,0)');dk.fillStyle=g;dk.fillRect(lx-r,ly-r,r*2,r*2);};
     if(p.alive)light(p.x,p.y-4,74+(p.flash>0?20:0));
     light(gen.x,gen.y,86+Math.sin(S.time*9)*2);
-    for(const n of npcs)if(n.state==='squad')light(n.x,n.y-4,34);
+    for(const n of npcs)if(n.state==='squad'&&inView(n.x,n.y,40))light(n.x,n.y-4,34);
     for(const s of structs)if(s.type==='turret')light(s.x,s.y,26+(s.flash2>0?10:0),.8);
     for(const g of rings)light(g.x,g.y,g.r+10,.9);
     for(const b of ebullets)light(b.x,b.y,10,.6);
@@ -1464,11 +1585,11 @@ resize();
 $('bestTxt').textContent=best?'Best: '+best+' nights':'';
 newGame();S.state='menu';$('hud').classList.add('hidden');$('menu').classList.remove('hidden');bannerT=0;$('banner').classList.remove('show');
 let last=performance.now();
-function frame(t){const dt=Math.min(0.05,(t-last)/1000);last=t;if(S&&!S.paused&&(S.state==='play'||S.state==='over'))update(dt);render();requestAnimationFrame(frame);}
+function frame(t){const dt=Math.min(0.05,(t-last)/1000);last=t;if(S&&!S.paused&&!rosterOpen&&(S.state==='play'||S.state==='over'))update(dt);render();requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 window.__dw={get S(){return S;},get player(){return player;},get zombies(){return zombies;},get npcs(){return npcs;},get gen(){return gen;},get items(){return items;},get loot(){return loot;},get home(){return home;},get up(){return up;},get buildings(){return buildings;},
-  get T(){return T;},get reach(){return reach;},get genF(){return genF;},COLS,ROWS,startNight,newGame,setTool,toolAction,toggleBuild,spawnItem,spawnZombie,spawnRescue,applyUpg,setNPCMode};
+  get T(){return T;},get reach(){return reach;},get genF(){return genF;},COLS,ROWS,roster,followers,atBase,toggleRoster,startNight,newGame,setTool,toolAction,toggleBuild,spawnItem,spawnZombie,spawnRescue,applyUpg,setNPCMode};
 })();
 </script>
 </body>

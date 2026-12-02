@@ -15,7 +15,7 @@ Open the address in Chrome, open the menu, and choose **Add to Home screen** or 
 - **Touch:** left thumb moves, right thumb aims and fires. Swap, Reload and Sprint buttons sit on the right.
 - **Keyboard + mouse:** WASD to move, mouse to aim, click to fire, Shift to sprint, R to reload, 1-4 to switch weapons.
 - **Building:** tap BUILD (or press B) during the day, pick Wall, Turret, Spikes or Mine, then place it inside the yellow zone around home.
-- **Squad:** tap FOLLOW / GUARD next to each survivor in the HUD (or press G for the whole squad).
+- **Survivors:** up to 20 can live at your base and 4 can follow you. Tap SURVIVORS in the HUD (or press G) to give orders. Once inside the base zone, gunners can PATROL, medics HEAL, mechanics REPAIR and scouts SCOUT nearby buildings.
 
 ## Files
 - `index.html` – the whole game
