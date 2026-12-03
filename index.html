@@ -57,8 +57,8 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
 .coin{display:inline-block;width:9px;height:9px;background:var(--accent);box-shadow:inset -2px -2px 0 #a07a10,inset 2px 2px 0 #ffe680;margin-right:6px;vertical-align:-1px}
 #scrapTxt.flash{animation:sflash .5s steps(2) 2}
 @keyframes sflash{50%{color:var(--red)}}
-.topc{position:fixed;top:calc(10px + var(--st));left:50%;transform:translateX(-50%);display:flex;gap:6px}
-#bossWrap{position:fixed;top:calc(52px + var(--st));left:50%;transform:translateX(-50%);width:min(420px,46vw);text-align:center;color:#d98aff;text-shadow:2px 2px 0 #000}
+.topc{position:fixed;bottom:calc(10px + var(--sb));left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:2}
+#bossWrap{position:fixed;bottom:calc(62px + var(--sb));left:50%;transform:translateX(-50%);width:min(420px,46vw);text-align:center;color:#d98aff;text-shadow:2px 2px 0 #000}
 #bossWrap .bar{margin-top:4px;background:#2a0a2a;height:12px}
 #bossWrap .bar i{background:#b04ad8}
 button{font-family:inherit;font-size:inherit;color:var(--ui);background:var(--btn);border:2px solid #000;box-shadow:inset 2px 2px 0 #5a4a3c,inset -2px -2px 0 #2a211b,0 3px 0 rgba(0,0,0,.5);padding:8px 10px;cursor:pointer;line-height:1.5;touch-action:manipulation}
@@ -71,10 +71,10 @@ button:disabled{opacity:.45;cursor:default}
 button.go{background:#2f5a2a;box-shadow:inset 2px 2px 0 #4e8a45,inset -2px -2px 0 #1c3a19,0 3px 0 rgba(0,0,0,.5)}
 button.nite{background:#2a2f5a;box-shadow:inset 2px 2px 0 #4a52a0,inset -2px -2px 0 #191c3a,0 3px 0 rgba(0,0,0,.5)}
 button.sq{padding:6px 8px;min-width:34px}
-#buildbar{position:fixed;bottom:calc(10px + var(--sb));left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:5px;width:max-content;max-width:98vw}
+#buildbar{position:fixed;bottom:calc(58px + var(--sb));left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:5px;width:max-content;max-width:98vw}
 #buildbar button{min-width:62px;text-align:center;padding:6px 7px}
-#buildHint{position:fixed;bottom:calc(10px + 4.4em + var(--sb));left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;text-align:center;color:#d8cba8;text-shadow:2px 2px 0 #000;font-size:.85em}
-#touchBtns{position:fixed;right:calc(14px + var(--sr));bottom:calc(18% + var(--sb));display:flex;flex-direction:column;gap:8px}
+#buildHint{flex-basis:100%;margin-bottom:2px;text-align:center;color:#d8cba8;text-shadow:2px 2px 0 #000;font-size:.85em}
+#touchBtns{position:fixed;right:calc(14px + var(--sr));bottom:calc(max(18%,64px) + var(--sb));display:flex;flex-direction:column;gap:8px}
 #touchBtns button{padding:11px 10px}
 #banner{position:fixed;left:0;right:0;top:20%;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s;text-shadow:3px 3px 0 #000;padding:0 10px}
 #banner.show{opacity:1}
@@ -112,7 +112,7 @@ button.sq{padding:6px 8px;min-width:34px}
 .legend{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;text-align:left;margin:10px 0;font-size:.85em;color:#d8cba8}
 .legend b{color:#fff}
 @media (max-width:560px){.cols,.upgGrid,.legend{grid-template-columns:1fr}.tl{min-width:140px}.bar{min-width:70px}#mini{width:110px;height:83px}}
-@media (max-height:440px){body{font-size:8px}.box{padding:4px 6px}#buildbar button{padding:5px 5px;min-width:52px}#bossWrap{top:calc(40px + var(--st))}#mini{width:100px;height:75px}.row{margin:1px 0}#touchBtns{bottom:calc(12% + var(--sb))}#touchBtns button{padding:8px 7px}}
+@media (max-height:440px){body{font-size:8px}.box{padding:4px 6px}#buildbar button{padding:5px 5px;min-width:52px}#bossWrap{bottom:calc(48px + var(--sb))}#buildbar{bottom:calc(46px + var(--sb))}#mini{width:100px;height:75px}.row{margin:1px 0}#touchBtns{bottom:calc(max(12%,52px) + var(--sb))}#touchBtns button{padding:8px 7px}}
 </style>
 </head>
 <body>
@@ -141,8 +141,8 @@ button.sq{padding:6px 8px;min-width:34px}
   </div>
   <div id="bossWrap" class="hidden"><div>ABOMINATION</div><div class="bar"><i id="bossBar"></i></div></div>
   <div id="touchBtns" class="hidden"><button id="btnSwap">SWAP</button><button id="btnReload">RELOAD</button><button id="btnSprint">SPRINT</button></div>
-  <div id="buildHint"></div>
   <div id="buildbar" class="hidden">
+    <div id="buildHint"></div>
     <button data-tool="wall">WALL<br><small>$10</small></button>
     <button data-tool="turret">TURRET<br><small>$60</small></button>
     <button data-tool="spikes">SPIKES<br><small>$25</small></button>

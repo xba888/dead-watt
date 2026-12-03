@@ -1,5 +1,5 @@
 // Dead Watt offline support: cache the game on first visit, serve it from cache after.
-const VERSION = 'deadwatt-v6';
+const VERSION = 'deadwatt-v7';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-32.png'];
 
 self.addEventListener('install', e => {
